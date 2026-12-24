@@ -1,5 +1,6 @@
 "use server";
 
+import { memberLimitError } from "@/lib/plan";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { Gender, MemberStatus } from "@/generated/prisma/client";
@@ -108,6 +109,8 @@ export async function createMember(_: MemberFormState, formData: FormData): Prom
   const { gym, role } = await getGymContext();
   const values = readForm(formData);
   if (!canManageMembers(role)) return { error: "You don't have permission to add members.", values };
+  const overLimit = await memberLimitError(gym.id);
+  if (overLimit) return { error: overLimit, values };
 
   const { errors, data } = parse(values);
   if (Object.keys(errors).length) return failed(values, errors);

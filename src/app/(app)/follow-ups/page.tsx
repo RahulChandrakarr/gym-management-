@@ -1,3 +1,5 @@
+import { Locked } from "@/components/locked";
+import { featureBlock, getGymPlan, hasFeature } from "@/lib/plan";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -32,7 +34,10 @@ const SECTIONS = [
 async function FollowUps() {
   const { gym, role } = await getGymContext();
   if (!canFollowUp(role)) return <NoAccess what="follow-ups" />;
-  const [lists, leads] = await Promise.all([getFollowUps(gym.id, gym.name), dueLeads(gym.id)]);
+  const plan = await getGymPlan(gym.id);
+  const block = featureBlock(plan, "followups");
+  if (block) return <Locked feature="followups" block={block} isOwner={role === "OWNER"} />;
+  const [lists, leads] = await Promise.all([getFollowUps(gym.id, gym.name), hasFeature(plan, "leads") ? dueLeads(gym.id) : Promise.resolve([])]);
   const manage = canFollowUp(role);
   const pending = SECTIONS.reduce((n, s) => n + lists[s.key].filter((f) => !f.contactedToday).length, 0) + leads.length;
 

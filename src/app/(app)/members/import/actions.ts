@@ -1,5 +1,6 @@
 "use server";
 
+import { featureError, memberLimitError } from "@/lib/plan";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { fromISODate } from "@/lib/dates";
@@ -27,6 +28,8 @@ async function existingPhones(gymId: string) {
 export async function previewImport(_: PreviewState, formData: FormData): Promise<PreviewState> {
   const { gym, role } = await getGymContext();
   if (!canManageMembers(role)) return { error: "Your role can't import members." };
+  const locked = await featureError(gym.id, "import");
+  if (locked) return { error: locked };
   const file = formData.get("file");
   if (!(file instanceof File) || file.size === 0) return { error: "Choose a CSV or Excel file first." };
   try {
@@ -42,6 +45,8 @@ export async function previewImport(_: PreviewState, formData: FormData): Promis
 export async function importMembers(_: ImportState, formData: FormData): Promise<ImportState> {
   const { gym, role } = await getGymContext();
   if (!canManageMembers(role)) return { error: "Your role can't import members." };
+  const locked = await featureError(gym.id, "import");
+  if (locked) return { error: locked };
   let rows: ImportRow[];
   try {
     rows = JSON.parse(String(formData.get("rows") ?? "[]"));
@@ -67,6 +72,8 @@ export async function importMembers(_: ImportState, formData: FormData): Promise
   ];
   const { valid, skipped } = checkRows(table, await existingPhones(gym.id));
   const lineOf = (i: number) => Number(rows[i]?.line) || i + 2;
+  const overLimit = await memberLimitError(gym.id, valid.length);
+  if (valid.length > 0 && overLimit) return { error: overLimit };
   if (valid.length > 0) {
     await db.member.createMany({
       data: valid.map((r) => ({

@@ -1,5 +1,6 @@
 "use server";
 
+import { featureError } from "@/lib/plan";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { canLogTraining, getGymContext } from "@/lib/gym";
@@ -8,6 +9,8 @@ import { parseSession, type SessionState } from "@/lib/training";
 export async function logSession(memberId: string, _: SessionState, formData: FormData): Promise<SessionState> {
   const { gym, role, user } = await getGymContext();
   if (!canLogTraining(role)) return { error: "You can't log training." };
+  const locked = await featureError(gym.id, "training");
+  if (locked) return { error: locked };
   const member = await db.member.findFirst({ where: { id: memberId, gymId: gym.id }, select: { id: true } });
   if (!member) return { error: "Member not found." };
   const parsed = await parseSession(gym.id, formData);

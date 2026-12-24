@@ -1,3 +1,4 @@
+import { getGymPlan, hasFeature } from "@/lib/plan";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -39,6 +40,8 @@ async function MemberProfile({ params }: { params: PageProps<"/members/[id]">["p
   if (!member) notFound();
 
   const manage = canManageMembers(role);
+  const plan = await getGymPlan(gym.id);
+  const training = hasFeature(plan, "training");
   const money = canSeeMoney(role);
   const [balance, payments] = money
     ? await Promise.all([memberBalance(gym.id, member.id), listMemberPayments(gym.id, member.id)])
@@ -118,7 +121,7 @@ async function MemberProfile({ params }: { params: PageProps<"/members/[id]">["p
             <p className="text-sm text-slate-500">No membership yet.</p>
           )}
           {current && current.frozenOn && <p className="mt-2 text-xs text-slate-500">When you resume, the end date moves out by the days frozen.</p>}
-          {manage && current && (current.frozenOn || (current.startDate <= today && daysLeft! >= 0)) && (
+          {manage && current && (current.frozenOn || (hasFeature(plan, "freeze") && current.startDate <= today && daysLeft! >= 0)) && (
             <FreezeControls membershipId={current.id} frozen={!!current.frozenOn} start={current.startDate} today={today} />
           )}
           {current && current.freezes.length > 0 && (
@@ -240,8 +243,8 @@ async function MemberProfile({ params }: { params: PageProps<"/members/[id]">["p
         </Card>
       </div>
 
-      <WeightCard gymId={gym.id} memberId={member.id} canLog={canLogTraining(role)} />
-      {canLogTraining(role) && <TrainingLog gymId={gym.id} memberId={member.id} you={user.name} />}
+      {training && <WeightCard gymId={gym.id} memberId={member.id} canLog={canLogTraining(role)} />}
+      {training && canLogTraining(role) && <TrainingLog gymId={gym.id} memberId={member.id} you={user.name} />}
 
       {manage && (
         <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">

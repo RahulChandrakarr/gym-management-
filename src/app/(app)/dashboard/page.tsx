@@ -12,11 +12,11 @@ import { PendingInvites } from "../team/pending-invites";
 export const metadata: Metadata = { title: "Dashboard · Tallyo" };
 
 // Dark dashboard palette. Chart series orange (#e76624) is validated against the card colour.
-const CARD = "rounded-2xl border border-white/[0.06] bg-[#1b1e24]";
+const CARD = "rounded-2xl border border-[var(--line)] bg-[var(--surface)]";
 
 export default function DashboardPage() {
   return (
-    <div className="-mb-20 flex-1 bg-[#121418] pb-20 text-[#eef0f3] md:mb-0 md:pb-0">
+    <div className="-mb-20 flex-1 bg-[var(--bg)] pb-20 text-[var(--ink)] md:mb-0 md:pb-0">
       <div className="mx-auto w-full max-w-7xl p-4 sm:p-6">
         <Suspense fallback={<DarkSkeleton />}>
           <Dashboard />
@@ -29,13 +29,13 @@ export default function DashboardPage() {
 function DarkSkeleton() {
   return (
     <div className="flex animate-pulse flex-col gap-4" aria-busy>
-      <div className="h-48 rounded-2xl bg-white/5" />
+      <div className="h-48 rounded-2xl bg-[var(--tint)]" />
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[0, 1, 2, 3].map((i) => (
-          <div key={i} className="h-28 rounded-2xl bg-white/5" />
+          <div key={i} className="h-28 rounded-2xl bg-[var(--tint)]" />
         ))}
       </div>
-      <div className="h-64 rounded-2xl bg-white/5" />
+      <div className="h-64 rounded-2xl bg-[var(--tint)]" />
     </div>
   );
 }
@@ -58,10 +58,10 @@ function Icon({ d, className = "h-5 w-5" }: { d: string; className?: string }) {
 /** Change against an earlier period, shown with an arrow and words so it never relies on colour alone. */
 function Delta({ now, before, label }: { now: number; before: number; label: string }) {
   const diff = now - before;
-  if (diff === 0) return <span className="text-[#9aa1ac]">Same as {label}</span>;
+  if (diff === 0) return <span className="text-[var(--muted)]">Same as {label}</span>;
   const up = diff > 0;
   return (
-    <span className={up ? "text-[#3ecf8e]" : "text-[#f87171]"}>
+    <span className={up ? "text-[var(--good)]" : "text-[var(--bad)]"}>
       <span aria-hidden>{up ? "↑" : "↓"}</span> {up ? "+" : "−"}
       {Math.abs(diff)} vs {label}
     </span>
@@ -72,13 +72,13 @@ function Stat({ label, value, icon, note, accent }: { label: string; value: stri
   return (
     <div className={`${CARD} flex flex-col gap-2 p-5`}>
       <div className="flex items-start justify-between gap-2">
-        <p className="text-sm font-medium text-[#c9ced6]">{label}</p>
-        <span className={`rounded-lg p-1.5 ${accent ? "bg-[#f26b1d]/15 text-[#ff8a4c]" : "bg-white/5 text-[#9aa1ac]"}`}>
+        <p className="text-sm font-medium text-[var(--ink-2)]">{label}</p>
+        <span className={`rounded-lg p-1.5 ${accent ? "bg-[#f26b1d]/15 text-[var(--accent-ink)]" : "bg-[var(--tint)] text-[var(--muted)]"}`}>
           <Icon d={icon} className="h-4 w-4" />
         </span>
       </div>
       <p className="text-3xl font-semibold tabular-nums tracking-tight">{value}</p>
-      {note && <p className="text-xs text-[#9aa1ac]">{note}</p>}
+      {note && <p className="text-xs text-[var(--muted)]">{note}</p>}
     </div>
   );
 }
@@ -132,14 +132,14 @@ async function Dashboard() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         {/* Welcome banner */}
-        <section className="relative overflow-hidden rounded-2xl border border-white/[0.06] bg-gradient-to-br from-[#23262e] via-[#1b1e24] to-[#2a1a10] p-6 sm:p-8 lg:col-span-2">
+        <section className="relative overflow-hidden rounded-2xl border border-[var(--line)] bg-gradient-to-br from-[var(--surface-2)] via-[var(--surface)] to-[var(--warm)] p-6 sm:p-8 lg:col-span-2">
           <HeroArt />
           <div className="relative flex flex-col gap-2 md:max-w-[58%]">
-            <p className="text-sm text-[#9aa1ac]">
+            <p className="text-sm text-[var(--muted)]">
               {LONG_DATE.format(new Date(`${today}T00:00:00Z`))} · {gym.name}
               {role !== "OWNER" && ` · ${roleLabel(role)}`}
             </p>
-            <h1 className="text-lg font-medium text-[#c9ced6]">Hello, {first}</h1>
+            <h1 className="text-lg font-medium text-[var(--ink-2)]">Hello, {first}</h1>
             <p className="text-2xl font-semibold leading-snug tracking-tight sm:text-3xl">{headline}</p>
             <div className="mt-4 flex flex-wrap gap-2">
               {canMarkAttendance(role) && (
@@ -148,12 +148,12 @@ async function Dashboard() {
                 </Link>
               )}
               {canManageMembers(role) && (
-                <Link href="/members/new" className="rounded-xl border border-white/15 bg-white/5 px-4 py-2.5 text-sm font-semibold text-[#eef0f3] hover:bg-white/10">
+                <Link href="/members/new" className="rounded-xl border border-[var(--line-2)] bg-[var(--tint)] px-4 py-2.5 text-sm font-semibold text-[var(--ink)] hover:bg-[var(--tint-2)]">
                   Add member
                 </Link>
               )}
               {followUp && d.expiringCount + d.expiredCount > 0 && (
-                <Link href="/follow-ups" className="rounded-xl px-4 py-2.5 text-sm font-semibold text-[#ff8a4c] hover:bg-white/5">
+                <Link href="/follow-ups" className="rounded-xl px-4 py-2.5 text-sm font-semibold text-[var(--accent-ink)] hover:bg-[var(--tint)]">
                   Open follow-ups →
                 </Link>
               )}
@@ -162,11 +162,11 @@ async function Dashboard() {
         </section>
 
         {/* Busy hours */}
-        <Panel title="Busy hours" action={<span className="text-xs text-[#9aa1ac]">Last 30 days</span>}>
-          <p className="mb-3 text-sm text-[#9aa1ac]">
+        <Panel title="Busy hours" action={<span className="text-xs text-[var(--muted)]">Last 30 days</span>}>
+          <p className="mb-3 text-sm text-[var(--muted)]">
             {peak.count > 0 ? (
               <>
-                Busiest around <span className="font-semibold text-[#eef0f3]">{hourLabel(peak.hour, false)}</span> · {d.visitsLast30} check-ins
+                Busiest around <span className="font-semibold text-[var(--ink)]">{hourLabel(peak.hour, false)}</span> · {d.visitsLast30} check-ins
               </>
             ) : (
               "Check-ins will show here once you mark attendance."
@@ -206,7 +206,7 @@ async function Dashboard() {
             value={rupees(d.collectedThisMonthPaise)}
             icon={ICONS.money}
             accent
-            note={d.duesCount ? <span className="text-[#fbbf24]">{`${rupees(d.duesPaise)} due from ${d.duesCount}`}</span> : "No dues"}
+            note={d.duesCount ? <span className="text-[var(--warn)]">{`${rupees(d.duesPaise)} due from ${d.duesCount}`}</span> : "No dues"}
           />
         ) : (
           <Stat label="Expired plans" value={d.expiredCount} icon={ICONS.clock} note="Members whose plan has ended" />
@@ -216,7 +216,7 @@ async function Dashboard() {
 
       <div className="grid gap-4 lg:grid-cols-3">
         {money ? (
-          <Panel title="Collections" action={<span className="text-xs text-[#9aa1ac]">Last 6 months</span>} className="lg:col-span-2">
+          <Panel title="Collections" action={<span className="text-xs text-[var(--muted)]">Last 6 months</span>} className="lg:col-span-2">
             <ColumnChart
               title="Money collected per month, last 6 months"
               labelHeader="Month"
@@ -229,7 +229,7 @@ async function Dashboard() {
             />
           </Panel>
         ) : (
-          <Panel title="Check-ins" action={<span className="text-xs text-[#9aa1ac]">Last 14 days</span>} className="lg:col-span-2">
+          <Panel title="Check-ins" action={<span className="text-xs text-[var(--muted)]">Last 14 days</span>} className="lg:col-span-2">
             <ColumnChart
               title="Check-ins per day, last 14 days"
               labelHeader="Day"
@@ -243,16 +243,16 @@ async function Dashboard() {
           </Panel>
         )}
 
-        <Panel title="Renewal rate" action={<span className="text-xs text-[#9aa1ac]">Last 30 days</span>}>
+        <Panel title="Renewal rate" action={<span className="text-xs text-[var(--muted)]">Last 30 days</span>}>
           {renewalPct === null ? (
-            <p className="text-sm text-[#9aa1ac]">No plans ended in the last 30 days.</p>
+            <p className="text-sm text-[var(--muted)]">No plans ended in the last 30 days.</p>
           ) : (
             <div className="flex flex-1 flex-col justify-center gap-3">
               <p className="text-5xl font-semibold tabular-nums tracking-tight">{renewalPct}%</p>
-              <div className="h-2 overflow-hidden rounded-full bg-white/10" role="progressbar" aria-label="Renewal rate" aria-valuenow={renewalPct} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-2 overflow-hidden rounded-full bg-[var(--tint-2)]" role="progressbar" aria-label="Renewal rate" aria-valuenow={renewalPct} aria-valuemin={0} aria-valuemax={100}>
                 <div className="h-full rounded-full bg-[#e76624]" style={{ width: `${renewalPct}%` }} />
               </div>
-              <p className="text-sm text-[#9aa1ac]">
+              <p className="text-sm text-[var(--muted)]">
                 {d.renewals.renewed} of {d.renewals.ended} plans that ended were renewed.
               </p>
             </div>
@@ -265,14 +265,14 @@ async function Dashboard() {
           title="Expiring soon"
           action={
             followUp && (
-              <Link href="/follow-ups" className="text-xs font-medium text-[#ff8a4c] hover:underline">
+              <Link href="/follow-ups" className="text-xs font-medium text-[var(--accent-ink)] hover:underline">
                 All follow-ups
               </Link>
             )
           }
         >
           {d.expiring.length === 0 ? (
-            <p className="text-sm text-[#9aa1ac]">No memberships end in the next 7 days.</p>
+            <p className="text-sm text-[var(--muted)]">No memberships end in the next 7 days.</p>
           ) : (
             <ul className="-mx-2 flex flex-col">
               {d.expiring.map((m) => {
@@ -282,7 +282,7 @@ async function Dashboard() {
                     <DarkAvatar name={m.fullName} />
                     <Link href={`/members/${m.memberId}`} className="min-w-0 flex-1">
                       <p className="truncate font-medium">{m.fullName}</p>
-                      <p className="text-xs text-[#fbbf24]">
+                      <p className="text-xs text-[var(--warn)]">
                         {m.planName} · {days === 0 ? "ends today" : `ends in ${days} day${days === 1 ? "" : "s"}`}
                       </p>
                     </Link>
@@ -291,7 +291,7 @@ async function Dashboard() {
                         href={whatsappLink(m.phone, `Hi ${m.fullName}, your ${m.planName} membership at ${gym.name} ends on ${formatDate(m.endDate)}. Reply to renew.`)}
                         target="_blank"
                         rel="noreferrer"
-                        className="rounded-lg border border-[#3ecf8e]/40 px-3 py-1.5 text-xs font-medium text-[#3ecf8e] hover:bg-[#3ecf8e]/10"
+                        className="rounded-lg border border-[var(--good)]/40 px-3 py-1.5 text-xs font-medium text-[var(--good)] hover:bg-[var(--good)]/10"
                       >
                         Remind
                       </a>
@@ -305,7 +305,7 @@ async function Dashboard() {
 
         <Panel title="Newest members">
           {d.recent.length === 0 ? (
-            <p className="text-sm text-[#9aa1ac]">No members yet. Add your first member to get started.</p>
+            <p className="text-sm text-[var(--muted)]">No members yet. Add your first member to get started.</p>
           ) : (
             <ul className="-mx-2 flex flex-col">
               {d.recent.map((m) => (
@@ -314,11 +314,11 @@ async function Dashboard() {
                     <DarkAvatar name={m.fullName} />
                     <div className="min-w-0 flex-1">
                       <p className="truncate font-medium">{m.fullName}</p>
-                      <p className="text-xs text-[#9aa1ac]">Joined {formatDate(m.joinedOn)}</p>
+                      <p className="text-xs text-[var(--muted)]">Joined {formatDate(m.joinedOn)}</p>
                     </div>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${
-                        m.status === "ACTIVE" ? "bg-[#3ecf8e]/15 text-[#3ecf8e]" : m.status === "EXPIRED" ? "bg-[#f87171]/15 text-[#f87171]" : "bg-white/10 text-[#c9ced6]"
+                        m.status === "ACTIVE" ? "bg-[var(--good)]/15 text-[var(--good)]" : m.status === "EXPIRED" ? "bg-[#f87171]/15 text-[var(--bad)]" : "bg-[var(--tint-2)] text-[var(--ink-2)]"
                       }`}
                     >
                       {m.status === "ACTIVE" ? "Active" : m.status === "EXPIRED" ? "Expired" : "Inactive"}
@@ -343,7 +343,7 @@ function DarkAvatar({ name }: { name: string }) {
       .map((p) => p[0]!.toUpperCase())
       .join("") || "?";
   return (
-    <span aria-hidden className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f26b1d]/15 text-sm font-semibold text-[#ff8a4c]">
+    <span aria-hidden className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[#f26b1d]/15 text-sm font-semibold text-[var(--accent-ink)]">
       {initials}
     </span>
   );

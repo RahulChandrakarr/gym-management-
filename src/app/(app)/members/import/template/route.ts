@@ -1,12 +1,15 @@
 import { canManageMembers, getGymContext } from "@/lib/gym";
+import { featureError } from "@/lib/plan";
 import { TEMPLATE_HEADERS } from "@/lib/import";
 import { buildXlsx } from "@/lib/xlsx";
 
 // Empty member list with the column names Tallyo reads. Example rows sit on a separate sheet,
 // so an unedited template never imports anyone.
 export async function GET(request: Request) {
-  const { role } = await getGymContext();
+  const { gym, role } = await getGymContext();
   if (!canManageMembers(role)) return new Response("Your role can't import members.", { status: 403 });
+  const locked = await featureError(gym.id, "import");
+  if (locked) return new Response(locked, { status: 403 });
   const format = new URL(request.url).searchParams.get("format");
   if (format === "csv") {
     return new Response(`\uFEFF${TEMPLATE_HEADERS.join(",")}\r\n`, {

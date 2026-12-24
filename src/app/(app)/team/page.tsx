@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { featureBlock, getGymPlan } from "@/lib/plan";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { DeleteButton } from "@/components/delete-button";
@@ -23,6 +25,7 @@ export default function TeamPage() {
 async function Team() {
   const { gym, role, user } = await getGymContext();
   if (!canManageTeam(role)) return <NoAccess what="the team page" />;
+  const block = featureBlock(await getGymPlan(gym.id), "team");
   const { people, invites } = await listTeam(gym.id);
 
   return (
@@ -96,7 +99,18 @@ async function Team() {
           </Card>
         </div>
         <Card title="Invite someone">
-          <InviteForm />
+          {block ? (
+            <div className="flex flex-col gap-3 text-sm text-slate-600">
+              <p>{block === "platform" ? "Team invitations are turned off for now." : "Staff and trainer accounts are on the Pro plan. People already on the team can't sign in until you upgrade, but you can still remove them."}</p>
+              {block === "tier" && (
+                <Link href="/plan" className="w-fit rounded-xl bg-slate-900 px-4 py-2 font-semibold text-white">
+                  See plans
+                </Link>
+              )}
+            </div>
+          ) : (
+            <InviteForm />
+          )}
         </Card>
       </div>
     </div>

@@ -1,5 +1,6 @@
 "use server";
 
+import { featureError } from "@/lib/plan";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
@@ -32,6 +33,8 @@ export async function logMyWorkout(_: SessionState, formData: FormData): Promise
   const user = await getCurrentUser();
   const member = await db.member.findUnique({ where: { userId: user.id }, select: { id: true, gymId: true, fullName: true } });
   if (!member) return { error: "Connect your membership first." };
+  const locked = (await featureError(member.gymId, "memberApp")) ?? (await featureError(member.gymId, "training"));
+  if (locked) return { error: locked };
   const parsed = await parseSession(member.gymId, formData);
   if ("state" in parsed) return parsed.state;
   await db.trainingSession.create({ data: { ...parsed.data, gymId: member.gymId, memberId: member.id, loggedByName: member.fullName } });
@@ -45,6 +48,8 @@ export async function logMyWeight(_: WeightState, formData: FormData): Promise<W
   const user = await getCurrentUser();
   const member = await db.member.findUnique({ where: { userId: user.id }, select: { id: true, gymId: true, fullName: true } });
   if (!member) return { error: "Connect your membership first." };
+  const locked = (await featureError(member.gymId, "memberApp")) ?? (await featureError(member.gymId, "training"));
+  if (locked) return { error: locked };
   const parsed = parseWeight(formData);
   if ("state" in parsed) return parsed.state;
   await addWeight(member.gymId, member.id, parsed.data, member.fullName);

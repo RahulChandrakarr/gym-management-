@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 // A simple shell for gym members: no staff navigation.
 export default function MemberLayout({ children }: { children: ReactNode }) {
@@ -11,9 +12,12 @@ export default function MemberLayout({ children }: { children: ReactNode }) {
             <span aria-hidden className="inline-block h-5 w-5 rounded-md bg-[#f26b1d]" />
             Tallyo
           </Link>
-          <Link href="/account" className="text-sm font-medium text-slate-600 hover:text-slate-900">
-            Account
-          </Link>
+          <div className="flex items-center gap-3">
+            <Link href="/account" className="text-sm font-medium text-slate-600 hover:text-slate-900">
+              Account
+            </Link>
+            <ThemeToggle />
+          </div>
         </div>
       </header>
       <main className="mx-auto flex w-full max-w-3xl flex-1 flex-col p-4 sm:p-6">{children}</main>

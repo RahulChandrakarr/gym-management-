@@ -1,3 +1,5 @@
+import { Locked } from "@/components/locked";
+import { featureBlock, getGymPlan } from "@/lib/plan";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -38,6 +40,8 @@ async function Leads({ searchParams }: { searchParams: PageProps<"/leads">["sear
   const raw = (await searchParams).stage;
   const { gym, role } = await getGymContext();
   if (!canFollowUp(role)) return <NoAccess what="leads" />;
+  const block = featureBlock(await getGymPlan(gym.id), "leads");
+  if (block) return <Locked feature="leads" block={block} isOwner={role === "OWNER"} />;
   const requested = Array.isArray(raw) ? raw[0] : raw;
   const stage = (FILTERS.some((f) => f.value === requested) ? requested : "OPEN") as LeadStatus | "OPEN";
   const { leads, counts, open, due } = await listLeads(gym.id, stage);

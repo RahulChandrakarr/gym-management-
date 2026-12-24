@@ -1,5 +1,6 @@
 "use server";
 
+import { featureError } from "@/lib/plan";
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -20,6 +21,8 @@ export async function inviteToTeam(_: InviteState, formData: FormData): Promise<
   const { gym, role, user } = await getGymContext();
   const values = { email: String(formData.get("email") ?? "").trim().toLowerCase(), role: String(formData.get("role") ?? "") };
   if (!canManageTeam(role)) return { error: "Only the gym owner can invite people.", values };
+  const locked = await featureError(gym.id, "team");
+  if (locked) return { error: locked, values };
   const inviteRole = readRole(values.role);
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(values.email) || values.email.length > 200) return { error: "Enter a valid email address.", values };
   if (!inviteRole) return { error: "Choose Staff or Trainer.", values };

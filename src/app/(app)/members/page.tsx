@@ -1,3 +1,4 @@
+import { getGymPlan, hasFeature } from "@/lib/plan";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -46,6 +47,7 @@ async function MembersList({
 
   const { gym, role } = await getGymContext();
   const { members, total, counts } = await listMembers(gym.id, { q, status });
+  const canImport = canManageMembers(role) && hasFeature(await getGymPlan(gym.id), "import");
 
   const hrefFor = (s: string) => {
     const sp = new URLSearchParams();
@@ -66,12 +68,12 @@ async function MembersList({
         </div>
         {canManageMembers(role) && (
           <div className="flex gap-2">
-            <Link
+            {canImport && <Link
               href="/members/import"
               className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
             >
               Import
-            </Link>
+            </Link>}
             <Link
               href="/members/new"
               className="rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-emerald-700"

@@ -1,5 +1,6 @@
 "use server";
 
+import { featureError } from "@/lib/plan";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { addDays, fromISODate, isISODate, todayISO, toISODate } from "@/lib/dates";
@@ -17,6 +18,8 @@ const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T
 export async function freezeMembership(membershipId: string, _: FreezeState, formData: FormData): Promise<FreezeState> {
   const { gym, role } = await getGymContext();
   if (!canManageMembers(role)) return { error: "Your role can't freeze memberships." };
+  const locked = await featureError(gym.id, "freeze");
+  if (locked) return { error: locked };
   const from = String(formData.get("from") ?? "").trim();
   const reason = String(formData.get("reason") ?? "").trim();
   const today = todayISO();

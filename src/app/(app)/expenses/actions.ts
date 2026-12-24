@@ -1,5 +1,6 @@
 "use server";
 
+import { featureError } from "@/lib/plan";
 import { revalidatePath } from "next/cache";
 import type { ExpenseCategory } from "@/generated/prisma/client";
 import { db } from "@/lib/db";
@@ -18,6 +19,8 @@ export async function addExpense(_: ExpenseFormState, formData: FormData): Promi
   const get = (k: string) => String(formData.get(k) ?? "").trim();
   const values: ExpenseFormValues = { category: get("category"), amount: get("amount"), spentOn: get("spentOn"), note: get("note") };
   if (!canSeeMoney(role)) return { error: "Your role can't record expenses.", values };
+  const locked = await featureError(gym.id, "expenses");
+  if (locked) return { error: locked, values };
 
   const fieldErrors: NonNullable<ExpenseFormState>["fieldErrors"] = {};
   if (!EXPENSE_CATEGORIES.some((c) => c.value === values.category)) fieldErrors.category = "Choose what the money was for";

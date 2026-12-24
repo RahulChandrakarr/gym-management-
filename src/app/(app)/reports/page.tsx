@@ -1,4 +1,6 @@
-﻿import type { Metadata } from "next";
+﻿import { Locked } from "@/components/locked";
+import { featureBlock, getGymPlan } from "@/lib/plan";
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { ColumnChart } from "@/components/column-chart";
 import { NoAccess, PageSkeleton, rupees } from "@/components/ui";
@@ -24,6 +26,8 @@ const monthDate = (m: string) => new Date(`${m}-01T00:00:00Z`);
 async function Reports() {
   const { gym, role } = await getGymContext();
   if (!canSeeMoney(role)) return <NoAccess what="reports" />;
+  const block = featureBlock(await getGymPlan(gym.id), "reports");
+  if (block) return <Locked feature="reports" block={block} isOwner={role === "OWNER"} />;
   const r = await getReport(gym.id);
   const totalSold = r.plans.reduce((s, p) => s + p.sold, 0);
 

@@ -7,6 +7,13 @@ import { DEV_AUTH, DEV_USER_COOKIE, findDevUser } from "@/lib/auth/dev";
 import { auth } from "@/lib/auth/server";
 import { isPlatformAdmin } from "@/lib/admin";
 import { db } from "@/lib/db";
+import { getGymPlan, hasFeature } from "@/lib/plan";
+
+/** Owners always get in; staff and trainers only while the gym's plan includes team accounts. */
+async function usableLinks<T extends { gymId: string; role: GymRole }>(links: T[]): Promise<T[]> {
+  const ok = await Promise.all(links.map(async (l) => l.role === "OWNER" || hasFeature(await getGymPlan(l.gymId), "team")));
+  return links.filter((_, i) => ok[i]);
+}
 
 export const GYM_COOKIE = "tallyo_gym";
 
@@ -35,11 +42,13 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser> => {
 /** The selected gym for the signed-in user, or null when they have none yet. */
 export const findGymContext = cache(async (): Promise<GymContext | null> => {
   const user = await getCurrentUser();
-  const links = await db.gymUser.findMany({
-    where: { userId: user.id },
-    include: { gym: { select: { id: true, name: true, address: true, phone: true } } },
-    orderBy: { createdAt: "asc" },
-  });
+  const links = await usableLinks(
+    await db.gymUser.findMany({
+      where: { userId: user.id },
+      include: { gym: { select: { id: true, name: true, address: true, phone: true } } },
+      orderBy: { createdAt: "asc" },
+    }),
+  );
   if (links.length === 0) return null;
   const selected = (await cookies()).get(GYM_COOKIE)?.value;
   const link = links.find((l) => l.gymId === selected) ?? links[0];
@@ -62,16 +71,19 @@ export async function getGymContext(): Promise<GymContext> {
   return ctx;
 }
 
-export type HomePath = "/admin" | "/dashboard" | "/me" | "/gyms/new";
+export type HomePath = "/admin" | "/dashboard" | "/me" | "/gyms/new" | "/team-locked";
 
 /** Where to send a user after they sign in: platform admins to the admin page, then their gym, member page or gym setup. */
 export async function homePathFor(userId: string, email = ""): Promise<HomePath> {
   if (isPlatformAdmin(email)) return "/admin";
-  const [link, member] = await Promise.all([
-    db.gymUser.findFirst({ where: { userId }, select: { gymId: true } }),
+  const [links, member] = await Promise.all([
+    db.gymUser.findMany({ where: { userId }, select: { gymId: true, role: true } }),
     db.member.findUnique({ where: { userId }, select: { id: true } }),
   ]);
-  return link ? "/dashboard" : member ? "/me" : "/gyms/new";
+  if (links.length && (await usableLinks(links)).length) return "/dashboard";
+  if (member) return "/me";
+  // On a team whose gym plan no longer includes staff and trainer accounts.
+  return links.length ? "/team-locked" : "/gyms/new";
 }
 
 // Who can do what. Pages hide what a role cannot use; every action checks again on the server.

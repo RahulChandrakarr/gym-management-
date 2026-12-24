@@ -1,3 +1,5 @@
+import { Locked } from "@/components/locked";
+import { featureBlock, getGymPlan } from "@/lib/plan";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -29,6 +31,8 @@ async function Expenses({ searchParams }: { searchParams: PageProps<"/expenses">
   const raw = (await searchParams).month;
   const { gym, role } = await getGymContext();
   if (!canSeeMoney(role)) return <NoAccess what="expenses" />;
+  const block = featureBlock(await getGymPlan(gym.id), "expenses");
+  if (block) return <Locked feature="expenses" block={block} isOwner={role === "OWNER"} />;
   const today = todayISO();
   const thisMonth = today.slice(0, 7);
   const requested = Array.isArray(raw) ? raw[0] : raw;

@@ -1,4 +1,5 @@
 import { canSeeMoney, getGymContext } from "@/lib/gym";
+import { featureError } from "@/lib/plan";
 import { getReport, hourLabel, PEAK_DAYS } from "@/lib/reports";
 import { buildXlsx } from "@/lib/xlsx";
 
@@ -6,6 +7,8 @@ import { buildXlsx } from "@/lib/xlsx";
 export async function GET() {
   const { gym, role } = await getGymContext();
   if (!canSeeMoney(role)) return new Response("Your role can't download reports.", { status: 403 });
+  const locked = await featureError(gym.id, "reports");
+  if (locked) return new Response(locked, { status: 403 });
   const r = await getReport(gym.id);
   const file = buildXlsx([
     {

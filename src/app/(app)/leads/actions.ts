@@ -1,5 +1,6 @@
 "use server";
 
+import { featureError, memberLimitError } from "@/lib/plan";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import type { LeadSource, LeadStatus } from "@/generated/prisma/client";
@@ -21,6 +22,8 @@ export async function addLead(_: LeadFormState, formData: FormData): Promise<Lea
   const get = (k: string) => String(formData.get(k) ?? "").trim();
   const values: LeadFormValues = { name: get("name"), phone: get("phone"), source: get("source"), interest: get("interest"), followUpOn: get("followUpOn") };
   if (!canFollowUp(role)) return { error: "Your role can't add leads.", values };
+  const locked = await featureError(gym.id, "leads");
+  if (locked) return { error: locked, values };
 
   const fieldErrors: NonNullable<LeadFormState>["fieldErrors"] = {};
   if (!values.name) fieldErrors.name = "Enter their name";
@@ -60,6 +63,7 @@ export async function addLead(_: LeadFormState, formData: FormData): Promise<Lea
 export async function updateLead(leadId: string, formData: FormData) {
   const { gym, role } = await getGymContext();
   if (!canFollowUp(role)) return;
+  if (await featureError(gym.id, "leads")) return;
   const status = String(formData.get("status") ?? "");
   const followUpOn = String(formData.get("followUpOn") ?? "");
   if (![...OPEN_STAGES, "LOST"].includes(status as (typeof OPEN_STAGES)[number])) return;
@@ -76,9 +80,12 @@ export async function updateLead(leadId: string, formData: FormData) {
 export async function convertLead(leadId: string) {
   const { gym, role } = await getGymContext();
   if (!canFollowUp(role)) return;
+  if (await featureError(gym.id, "leads")) return;
   const lead = await db.lead.findFirst({ where: { id: leadId, gymId: gym.id } });
   if (!lead) return;
   if (lead.memberId) redirect(`/members/${lead.memberId}`);
+  const known = lead.phone ? await db.member.findFirst({ where: { gymId: gym.id, phone: lead.phone }, select: { id: true } }) : null;
+  if (!known && (await memberLimitError(gym.id))) return;
 
   const memberId = await db.$transaction(async (tx) => {
     const existing = lead.phone ? await tx.member.findFirst({ where: { gymId: gym.id, phone: lead.phone }, select: { id: true } }) : null;

@@ -1,3 +1,5 @@
+import { Locked } from "@/components/locked";
+import { featureBlock, getGymPlan } from "@/lib/plan";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -20,6 +22,8 @@ export default function ImportPage() {
 async function Import() {
   const { gym, role } = await getGymContext();
   if (!canManageMembers(role)) return <NoAccess what="member import" />;
+  const block = featureBlock(await getGymPlan(gym.id), "import");
+  if (block) return <Locked feature="import" block={block} isOwner={role === "OWNER"} />;
   return (
     <div className="flex flex-col gap-6">
       <div>

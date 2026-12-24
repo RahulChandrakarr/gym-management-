@@ -48,20 +48,20 @@ export function WeightChart({ points }: { points: WeightPoint[] }) {
         <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="img" aria-label={`Weight over time, from ${points[0].kg} kg to ${points.at(-1)!.kg} kg`}>
           {ticks.map((v) => (
             <g key={v}>
-              <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="currentColor" className="text-white/10" strokeDasharray="3 4" />
-              <text x={PAD.left - 8} y={y(v)} dy="0.32em" textAnchor="end" className="fill-[#9aa1ac] text-[11px]">
+              <line x1={PAD.left} x2={W - PAD.right} y1={y(v)} y2={y(v)} stroke="currentColor" className="text-[var(--line-2)]" strokeDasharray="3 4" />
+              <text x={PAD.left - 8} y={y(v)} dy="0.32em" textAnchor="end" className="fill-[var(--muted)] text-[11px]">
                 {v}
               </text>
             </g>
           ))}
           {[points[0], points.at(-1)!].filter((p, i, all) => i === 0 || p.day !== all[0].day).map((p, i) => (
-            <text key={p.day} x={x(p.day)} y={H - 8} textAnchor={points.length === 1 ? "middle" : i === 0 ? "start" : "end"} className="fill-[#9aa1ac] text-[11px]">
+            <text key={p.day} x={x(p.day)} y={H - 8} textAnchor={points.length === 1 ? "middle" : i === 0 ? "start" : "end"} className="fill-[var(--muted)] text-[11px]">
               {SHORT.format(new Date(t(p.day)))}
             </text>
           ))}
           <path d={path} fill="none" stroke="#e76624" strokeWidth={2} strokeLinejoin="round" strokeLinecap="round" />
           {points.map((p, i) => (
-            <circle key={p.id} cx={x(p.day)} cy={y(p.kg)} r={active === i ? 6 : 4} fill="#e76624" stroke="#1b1e24" strokeWidth={2} />
+            <circle key={p.id} cx={x(p.day)} cy={y(p.kg)} r={active === i ? 6 : 4} fill="#e76624" stroke="var(--surface)" strokeWidth={2} />
           ))}
         </svg>
         {/* Hit targets bigger than the marks, one per point, reachable by keyboard. */}
@@ -83,12 +83,12 @@ export function WeightChart({ points }: { points: WeightPoint[] }) {
         {a && (
           <div
             role="tooltip"
-            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-lg border border-white/10 bg-[#24272e] px-3 py-2 text-xs shadow-lg"
+            className="pointer-events-none absolute z-10 -translate-x-1/2 -translate-y-full rounded-lg border border-[var(--line-2)] bg-[#24272e] px-3 py-2 text-xs shadow-lg"
             style={{ left: `${(x(a.day) / W) * 100}%`, top: `calc(${(y(a.kg) / H) * 100}% - 10px)` }}
           >
-            <p className="font-semibold text-[#eef0f3]">{a.kg} kg</p>
-            <p className="text-[#9aa1ac]">{LONG.format(new Date(t(a.day)))}</p>
-            {a.note && <p className="text-[#9aa1ac]">{a.note}</p>}
+            <p className="font-semibold text-[var(--tip-ink)]">{a.kg} kg</p>
+            <p className="text-[var(--tip-muted)]">{LONG.format(new Date(t(a.day)))}</p>
+            {a.note && <p className="text-[var(--tip-muted)]">{a.note}</p>}
           </div>
         )}
       </div>

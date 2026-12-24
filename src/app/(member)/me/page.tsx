@@ -1,3 +1,4 @@
+import { getGymPlan, hasFeature } from "@/lib/plan";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Card, Detail, PageSkeleton, rupees } from "@/components/ui";
@@ -42,6 +43,17 @@ async function Me() {
       </div>
     );
   }
+
+  const plan = await getGymPlan(portal.gymId);
+  if (!hasFeature(plan, "memberApp")) {
+    return (
+      <section aria-labelledby="app-off" className="mx-auto mt-8 max-w-md rounded-2xl border border-slate-200 bg-white p-8 text-center">
+        <h1 id="app-off" className="text-lg font-semibold text-slate-900">The member app is not on for your gym</h1>
+        <p className="mt-2 text-sm text-slate-500">Your membership is safe. Ask the front desk about your plan, payments and visits.</p>
+      </section>
+    );
+  }
+  const training = hasFeature(plan, "training");
 
   const { member, gym, trainer, memberships, balance, payments, visitedDays, visitsThisMonth, sessions, weights } = portal;
   const groups = await listTrainingTypes(portal.gymId);
@@ -158,7 +170,7 @@ async function Me() {
         </Card>
 
 
-        <div className="md:col-span-2">
+        {training && <div className="md:col-span-2">
           <Card title="Training">
             <div className="grid gap-6 md:grid-cols-2">
               <div>
@@ -168,7 +180,7 @@ async function Me() {
               <SessionList sessions={sessions} you={member.fullName} />
             </div>
           </Card>
-        </div>
+        </div>}
 
         <Card title="My body">
           <dl>
@@ -179,14 +191,14 @@ async function Me() {
           {member.bodyNotes && <p className="mt-2 whitespace-pre-line text-sm text-slate-600">{member.bodyNotes}</p>}
         </Card>
 
-        <div className="md:col-span-2">
+        {training && <div className="md:col-span-2">
           <Card title="My weight">
             <div className="flex flex-col gap-4">
               {weights.length === 0 ? <p className="text-sm text-slate-500">Log your weight every week or two to see your progress here.</p> : <WeightChart points={weights} />}
               <WeightForm action={logMyWeight} today={today} lastKg={weights.at(-1)?.kg ?? null} />
             </div>
           </Card>
-        </div>
+        </div>}
 
         <Card title="My trainer">
           {trainer ? (

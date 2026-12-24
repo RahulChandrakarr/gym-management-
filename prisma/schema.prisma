@@ -59,6 +59,11 @@ enum Gender {
   OTHER
 }
 
+enum BillingCycle {
+  MONTHLY
+  YEARLY
+}
+
 enum PaymentMode {
   CASH
   UPI
@@ -67,14 +72,20 @@ enum PaymentMode {
 }
 
 model Gym {
-  id            String   @id @default(uuid())
+  id            String        @id @default(uuid())
   name          String
   address       String?
   phone         String?
   // Next receipt number to hand out; incremented atomically when a payment is recorded.
-  nextReceiptNo Int      @default(1)
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
+  nextReceiptNo Int           @default(1)
+  /// Tallyo subscription tier (PricingTier.id). While trialEndsAt is in the future the gym gets PRO.
+  tierId        String        @default("FREE")
+  billingCycle  BillingCycle?
+  trialEndsAt   DateTime?
+  /// End of the paid period for a paid tier. null means no end date (set by hand by an admin).
+  paidUntil     DateTime?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
 
   users            GymUser[]
   invites          Invite[]
@@ -90,6 +101,7 @@ model Gym {
   expenses         Expense[]
   freezes          MembershipFreeze[]
   weightLogs       WeightLog[]
+  upgradeRequests  UpgradeRequest[]
 }
 
 model GymUser {
@@ -179,24 +191,24 @@ model MembershipPlan {
 
 // One plan period for a member. Plan name and price are copied at the time of sale.
 model Membership {
-  id            String   @id @default(uuid())
+  id            String    @id @default(uuid())
   gymId         String
   memberId      String
   planId        String?
   planName      String
-  startDate     DateTime @db.Date
-  endDate       DateTime @db.Date
+  startDate     DateTime  @db.Date
+  endDate       DateTime  @db.Date
   pricePaise    Int
-  discountPaise Int      @default(0)
+  discountPaise Int       @default(0)
   notes         String?
   // Set while the plan is paused; resuming moves endDate out by the days frozen.
   frozenOn      DateTime? @db.Date
   freezeReason  String?
-  createdAt     DateTime @default(now())
+  createdAt     DateTime  @default(now())
 
-  gym      Gym             @relation(fields: [gymId], references: [id], onDelete: Cascade)
-  member   Member          @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
-  plan     MembershipPlan? @relation(fields: [gymId, planId], references: [gymId, id], onDelete: NoAction)
+  gym      Gym                @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member   Member             @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
+  plan     MembershipPlan?    @relation(fields: [gymId, planId], references: [gymId, id], onDelete: NoAction)
   payments Payment[]
   freezes  MembershipFreeze[]
 
@@ -367,4 +379,66 @@ model WeightLog {
   member Member @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
 
   @@index([gymId, memberId, measuredOn])
+}
+
+// Tallyo's own subscription tiers (what gyms pay Tallyo), edited by platform admins.
+// features lists the feature keys from src/lib/features.ts that the tier includes.
+model PricingTier {
+  id                String   @id
+  name              String
+  tagline           String   @default("")
+  /// Price per month when paying monthly, in paise.
+  monthlyPricePaise Int      @default(0)
+  /// Price for a whole year when paying yearly, in paise.
+  yearlyPricePaise  Int      @default(0)
+  /// null means no limit.
+  maxMembers        Int?
+  maxBranches       Int?
+  features          String[] @default([])
+  sortOrder         Int      @default(0)
+  updatedAt         DateTime @updatedAt
+}
+
+// A platform-wide switch: a feature turned off here is off for every gym, whatever its tier.
+model PlatformFeature {
+  key       String   @id
+  enabled   Boolean  @default(true)
+  updatedAt DateTime @updatedAt
+}
+
+// Platform-wide settings set by an admin, such as the UPI ID gyms pay to.
+model PlatformSetting {
+  key       String   @id
+  value     String
+  updatedAt DateTime @updatedAt
+}
+
+enum UpgradeStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+// A gym owner paid by UPI and asks an admin to move the gym to a paid tier.
+model UpgradeRequest {
+  id              String        @id @default(uuid())
+  gymId           String
+  gym             Gym           @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  tierId          String
+  billingCycle    BillingCycle
+  amountPaise     Int
+  /// The UPI transaction reference (UTR) the owner entered. One UTR can only be claimed once.
+  utr             String        @unique
+  /// The UPI ID the owner was shown, kept in case the admin changes it later.
+  paidTo          String
+  status          UpgradeStatus @default(PENDING)
+  requestedById   String
+  requestedByName String
+  decidedByName   String?
+  decidedAt       DateTime?
+  rejectReason    String?
+  createdAt       DateTime      @default(now())
+
+  @@index([status, createdAt])
+  @@index([gymId, createdAt])
 }

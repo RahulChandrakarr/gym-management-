@@ -1,112 +1,115 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import Link from "next/link";
 import { Suspense } from "react";
+import { ColumnChart } from "@/components/column-chart";
 import { PageSkeleton, rupees } from "@/components/ui";
-import { getPlatformOverview, isPlatformAdmin } from "@/lib/admin";
-import { daysFromToday, formatDate, gymDayOf } from "@/lib/dates";
-import { getCurrentUser } from "@/lib/gym";
+import { getAdminOverview, getPlatformOverview, requireAdmin } from "@/lib/admin";
+import { GymsTable } from "./gyms-table";
 
 export const metadata: Metadata = { title: "Admin · Tallyo" };
 
-export default function AdminPage({ searchParams }: PageProps<"/admin">) {
+export default function AdminPage() {
   return (
     <Suspense fallback={<PageSkeleton />}>
-      <Admin searchParams={searchParams} />
+      <Overview />
     </Suspense>
   );
 }
 
-const RELATIVE = new Intl.RelativeTimeFormat("en-IN", { numeric: "auto" });
+const MONTH = new Intl.DateTimeFormat("en-IN", { month: "short", timeZone: "UTC" });
+const MONTH_YEAR = new Intl.DateTimeFormat("en-IN", { month: "long", year: "numeric", timeZone: "UTC" });
+const monthDate = (m: string) => new Date(`${m}-01T00:00:00Z`);
+const PLAN_NAMES: Record<string, string> = { FREE: "Free", PRO: "Pro", Trial: "On trial" };
 
-function ago(date: Date | null) {
-  if (!date) return "No activity yet";
-  const days = -daysFromToday(gymDayOf(date));
-  return days <= 0 ? "Today" : RELATIVE.format(-days, "day");
-}
+async function Overview() {
+  await requireAdmin();
+  const [{ totals, gyms }, o] = await Promise.all([getPlatformOverview(), getAdminOverview()]);
+  const top = [...gyms].sort((a, b) => b.members - a.members).slice(0, 8);
 
-async function Admin({ searchParams }: { searchParams: PageProps<"/admin">["searchParams"] }) {
-  const raw = (await searchParams).q;
-  const user = await getCurrentUser();
-  // Hide the page entirely from everyone else.
-  if (!isPlatformAdmin(user.email)) notFound();
-  const q = (Array.isArray(raw) ? raw[0] : raw)?.trim() ?? "";
-  const { totals, gyms } = await getPlatformOverview(q);
-
-  const stats: [string, string | number][] = [
-    ["Gyms", totals.gyms],
-    ["New gyms this month", totals.newGymsThisMonth],
-    ["Members", totals.members],
-    ["Active members", totals.activeMembers],
-    ["Collected this month", rupees(totals.collectedThisMonthPaise)],
+  const stats: [string, string | number, string][] = [
+    ["Gyms", totals.gyms, `${totals.newGymsThisMonth} new this month`],
+    ["Accounts", o.accounts, `${o.teamAccounts} on gym teams · ${o.memberLogins} member logins`],
+    ["Members", totals.members, `${totals.activeMembers} active`],
+    ["Collected by gyms", rupees(totals.collectedThisMonthPaise), "this month"],
   ];
 
   return (
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-semibold text-slate-900">Platform overview</h1>
-        <p className="text-sm text-slate-500">Every gym on Tallyo. Totals only: member details stay with each gym.</p>
+        <p className="text-sm text-slate-500">Everything on Tallyo at a glance.</p>
       </div>
 
-      <section aria-label="Platform totals" className="grid grid-cols-2 gap-3 md:grid-cols-5">
-        {stats.map(([label, value]) => (
+      <section aria-label="Platform totals" className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+        {stats.map(([label, value, note]) => (
           <div key={label} className="rounded-xl border border-slate-200 bg-white p-4">
             <p className="text-xs text-slate-500">{label}</p>
             <p className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{value}</p>
+            <p className="mt-1 text-xs text-slate-500">{note}</p>
           </div>
         ))}
       </section>
 
-      <section aria-labelledby="gyms-title" className="rounded-xl border border-slate-200 bg-white">
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
-          <h2 id="gyms-title" className="text-sm font-semibold text-slate-900">
-            Gyms ({gyms.length})
+      <div className="grid gap-4 lg:grid-cols-[2fr_1fr]">
+        <section aria-labelledby="signups-title" className="rounded-xl border border-slate-200 bg-white p-4">
+          <h2 id="signups-title" className="mb-3 text-sm font-semibold text-slate-900">
+            New gyms per month
           </h2>
-          <form role="search" className="flex gap-2">
-            <label htmlFor="admin-q" className="sr-only">
-              Search gyms
-            </label>
-            <input id="admin-q" name="q" type="search" defaultValue={q} placeholder="Search by gym name" className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm" />
-            <button className="rounded-lg bg-slate-900 px-3 py-1.5 text-sm font-medium text-white">Search</button>
-          </form>
+          <ColumnChart
+            title="New gyms per month"
+            labelHeader="Month"
+            valueHeader="New gyms"
+            height={160}
+            data={o.months.map((m) => ({ label: MONTH.format(monthDate(m.month)), tooltip: MONTH_YEAR.format(monthDate(m.month)), value: m.gyms, display: String(m.gyms) }))}
+          />
+        </section>
+        <section aria-labelledby="plans-title" className="rounded-xl border border-slate-200 bg-white p-4">
+          <h2 id="plans-title" className="mb-3 text-sm font-semibold text-slate-900">
+            Gyms by plan
+          </h2>
+          {o.plans.length === 0 ? (
+            <p className="text-sm text-slate-500">No gyms yet.</p>
+          ) : (
+            <ul className="flex flex-col gap-3">
+              {o.plans.map((p) => (
+                <li key={p.plan}>
+                  <div className="flex justify-between text-sm">
+                    <span className="text-slate-700">{PLAN_NAMES[p.plan] ?? p.plan}</span>
+                    <span className="font-semibold tabular-nums text-slate-900">{p.count}</span>
+                  </div>
+                  <div className="mt-1 h-2 overflow-hidden rounded-full bg-slate-100" aria-hidden>
+                    <div className="h-full rounded-full bg-emerald-600" style={{ width: `${Math.round((p.count / Math.max(1, totals.gyms)) * 100)}%` }} />
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+
+      <section aria-labelledby="members-month-title" className="rounded-xl border border-slate-200 bg-white p-4">
+        <h2 id="members-month-title" className="mb-3 text-sm font-semibold text-slate-900">
+          New members per month, all gyms
+        </h2>
+        <ColumnChart
+          title="New members per month, all gyms"
+          labelHeader="Month"
+          valueHeader="New members"
+          height={140}
+          data={o.months.map((m) => ({ label: MONTH.format(monthDate(m.month)), tooltip: MONTH_YEAR.format(monthDate(m.month)), value: m.members, display: String(m.members) }))}
+        />
+      </section>
+
+      <section aria-labelledby="top-title" className="rounded-xl border border-slate-200 bg-white">
+        <div className="flex items-center justify-between gap-3 border-b border-slate-100 px-4 py-3">
+          <h2 id="top-title" className="text-sm font-semibold text-slate-900">
+            Biggest gyms
+          </h2>
+          <Link href="/admin/gyms" className="text-sm font-medium text-emerald-700 hover:underline">
+            All gyms ({gyms.length})
+          </Link>
         </div>
-        {gyms.length === 0 ? (
-          <p className="px-4 py-8 text-center text-sm text-slate-500">{q ? "No gyms match." : "No gyms yet."}</p>
-        ) : (
-          <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Gyms table">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="text-xs text-slate-500">
-                <tr className="border-b border-slate-100">
-                  <th className="px-4 py-2 font-medium">Gym</th>
-                  <th className="px-4 py-2 font-medium">Owner</th>
-                  <th className="px-4 py-2 text-right font-medium">Members</th>
-                  <th className="px-4 py-2 text-right font-medium">Active</th>
-                  <th className="px-4 py-2 text-right font-medium">Team</th>
-                  <th className="px-4 py-2 font-medium">Signed up</th>
-                  <th className="px-4 py-2 font-medium">Last activity</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100">
-                {gyms.map((g) => (
-                  <tr key={g.id} aria-label={g.name}>
-                    <td className="px-4 py-3">
-                      <p className="font-medium text-slate-900">{g.name}</p>
-                      {g.address && <p className="text-xs text-slate-500">{g.address}</p>}
-                    </td>
-                    <td className="px-4 py-3">
-                      <p className="text-slate-900">{g.ownerName}</p>
-                      {g.ownerEmail && <p className="text-xs text-slate-500">{g.ownerEmail}</p>}
-                    </td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-900">{g.members}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-900">{g.activeMembers}</td>
-                    <td className="px-4 py-3 text-right tabular-nums text-slate-900">{g.team}</td>
-                    <td className="px-4 py-3 text-slate-600">{formatDate(gymDayOf(g.createdAt))}</td>
-                    <td className="px-4 py-3 text-slate-600">{ago(g.lastActivity)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        <GymsTable gyms={top} empty="No gyms yet." />
       </section>
     </div>
   );

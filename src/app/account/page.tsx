@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { signOut } from "@/app/auth/actions";
 import { getCurrentUser } from "@/lib/gym";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 export const metadata: Metadata = { title: "Account · Tallyo" };
 
@@ -28,6 +29,13 @@ export default function AccountPage() {
       <Suspense fallback={<p>Loading...</p>}>
         <CurrentUser />
       </Suspense>
+      <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3">
+        <div>
+          <p className="font-medium text-slate-900">Day or night</p>
+          <p className="text-sm text-slate-600">Follows your phone until you choose.</p>
+        </div>
+        <ThemeToggle />
+      </div>
     </main>
   );
 }

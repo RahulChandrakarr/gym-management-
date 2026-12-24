@@ -1,5 +1,6 @@
 "use server";
 
+import { featureError } from "@/lib/plan";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { canLogTraining, getGymContext } from "@/lib/gym";
@@ -15,6 +16,8 @@ function revalidateMember(memberId: string) {
 export async function logWeight(memberId: string, _: WeightState, formData: FormData): Promise<WeightState> {
   const { gym, role, user } = await getGymContext();
   if (!canLogTraining(role)) return { error: "Your role can't log weight." };
+  const locked = await featureError(gym.id, "training");
+  if (locked) return { error: locked };
   const member = await db.member.findFirst({ where: { id: memberId, gymId: gym.id }, select: { id: true } });
   if (!member) return { error: "This member no longer exists." };
   const parsed = parseWeight(formData);

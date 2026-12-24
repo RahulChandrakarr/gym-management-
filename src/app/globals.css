@@ -5,9 +5,50 @@
   --font-mono: var(--font-geist-mono);
 }
 
+/*
+ * Day and night mode. Colours that are not Tailwind's standard palette come from these tokens
+ * (bg-[var(--surface)], text-[var(--muted)] ...). Day values are below; .theme-dark (on <html>,
+ * set before first paint by THEME_SCRIPT in src/components/theme-toggle.tsx) holds the night ones.
+ * Every text token passes WCAG AA (4.5:1) on --bg and --surface in its theme.
+ */
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #eef0f3;
+  --sidebar: #ffffff;
+  --warm: #fff1e6;
+  --ink: #121418;
+  --ink-2: #3a3f49;
+  --muted: #5b6472;
+  --line: rgb(18 20 24 / 0.08);
+  --line-2: rgb(18 20 24 / 0.14);
+  --tint: rgb(18 20 24 / 0.04);
+  --tint-2: rgb(18 20 24 / 0.08);
+  --accent-ink: #9a3412;
+  --good: #065f46;
+  --warn: #92400e;
+  --bad: #dc2626;
+  --hero-a: #ea580c;
+  --hero-b: #c2410c;
+  /* Chart tooltips are dark boxes in both themes. */
+  --tip-ink: #eef0f3;
+  --tip-muted: #b3b9c2;
+
+  /* In the day theme the standard emerald accent becomes Tallyo orange too. */
+  --color-emerald-50: #fffaf5;
+  --color-emerald-100: #ffedd5;
+  --color-emerald-200: #fed7aa;
+  --color-emerald-400: #fb923c;
+  --color-emerald-500: #ea580c;
+  --color-emerald-600: #ea580c;
+  --color-emerald-700: #c2410c;
+  --color-emerald-800: #9a3412;
+  --color-emerald-900: #7c2d12;
+}
+
 body {
-  background: #f8fafc;
-  color: #0f172a;
+  background: var(--bg);
+  color: var(--ink);
 }
 
 /*
@@ -21,6 +62,25 @@ body {
     color-scheme: dark;
     background: #121418;
     color: #eef0f3;
+
+    --bg: #121418;
+    --surface: #1b1e24;
+    --surface-2: #22262e;
+    --sidebar: #16181d;
+    --warm: #2a1a10;
+    --ink: #eef0f3;
+    --ink-2: #c9ced6;
+    --muted: #9aa1ac;
+    --line: rgb(255 255 255 / 0.06);
+    --line-2: rgb(255 255 255 / 0.12);
+    --tint: rgb(255 255 255 / 0.04);
+    --tint-2: rgb(255 255 255 / 0.08);
+    --accent-ink: #ff8a4c;
+    --good: #3ecf8e;
+    --warn: #fbbf24;
+    --bad: #f87171;
+    --hero-a: #ffa36b;
+    --hero-b: #f26b1d;
 
     --color-slate-50: #121418;
     --color-slate-100: #23262e;
@@ -91,16 +151,101 @@ body {
     --tw-ring-offset-color: #1b1e24;
   }
 
-  /*
-   * Text on filled orange is near-black: white on #f26b1d is only 3.05:1 (WCAG AA needs 4.5:1),
-   * #121418 on it is 6.05:1, and 7.2:1 on the lighter hover orange.
-   */
   .theme-dark .bg-slate-900.text-white,
-  .theme-dark .bg-emerald-600.text-white,
-  .theme-dark .bg-emerald-500.text-white,
-  .theme-dark .bg-\[\#f26b1d\].text-white,
-  .theme-dark .aria-pressed\:text-white[aria-pressed="true"],
-  .theme-dark .aria-\[current\=page\]\:text-white[aria-current="page"] {
+  .theme-dark .aria-pressed\:text-white[aria-pressed="true"] {
     color: #121418;
   }
+}
+
+/*
+ * Text on filled orange is near-black in both themes: white on #f26b1d is only 3.05:1
+ * (WCAG AA needs 4.5:1), #121418 on it is 6.05:1. The day theme's emerald-600 is orange too.
+ */
+@media screen {
+  .bg-emerald-600.text-white,
+  .bg-emerald-500.text-white,
+  .bg-\[\#f26b1d\].text-white,
+  .aria-\[current\=page\]\:text-white[aria-current="page"] {
+    color: #121418;
+  }
+}
+
+/* Home page: floating notification cards (only when motion is allowed, see motion-safe:). */
+@keyframes tallyo-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-8px);
+  }
+}
+
+/* Public site: scrolling rows of pills (each row holds two copies, so -50% loops seamlessly). */
+@keyframes tallyo-marquee {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+/*
+ * Grid items may shrink below their content (CSS defaults them to min-width: auto), so a long
+ * member name truncates instead of pushing a card past the edge of a phone screen.
+ */
+.grid > * {
+  min-width: 0;
+}
+
+/* Public site: questions open and close smoothly where the browser supports animating to auto height. */
+:root {
+  interpolate-size: allow-keywords;
+}
+details.faq::details-content {
+  block-size: 0;
+  overflow: hidden;
+  transition:
+    block-size 0.35s ease,
+    content-visibility 0.35s allow-discrete;
+}
+details.faq[open]::details-content {
+  block-size: auto;
+}
+@media (prefers-reduced-motion: reduce) {
+  details.faq::details-content {
+    transition: none;
+  }
+}
+
+/* Public site: range sliders with an orange filled track (--fill is set inline) and a round thumb. */
+input[type="range"].tallyo-range {
+  appearance: none;
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #f26b1d var(--fill, 50%), var(--tint-2) var(--fill, 50%));
+  cursor: pointer;
+}
+input[type="range"].tallyo-range::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid #f26b1d;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+  transition: transform 0.15s;
+}
+input[type="range"].tallyo-range::-moz-range-thumb {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  background: #fff;
+  border: 2px solid #f26b1d;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+input[type="range"].tallyo-range:hover::-webkit-slider-thumb {
+  transform: scale(1.12);
+}
+input[type="range"].tallyo-range:focus-visible {
+  outline: 2px solid #f26b1d;
+  outline-offset: 6px;
 }
