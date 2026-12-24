@@ -1,0 +1,370 @@
+// Tallyo for gyms.
+// Money is integer paise. IDs are UUID strings.
+// Every gym record carries gymId, and relations between gym records include it,
+// so one gym can never point at another gym's data.
+// Users and sessions live in Neon Auth (the neon_auth schema); userId is the Neon Auth user ID.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum GymRole {
+  OWNER
+  STAFF
+  TRAINER
+}
+
+enum MemberStatus {
+  ACTIVE
+  INACTIVE
+  EXPIRED
+}
+
+enum LeadStatus {
+  NEW
+  CONTACTED
+  TRIAL
+  JOINED
+  LOST
+}
+
+enum LeadSource {
+  WALK_IN
+  PHONE
+  INSTAGRAM
+  REFERRAL
+  WEBSITE
+  OTHER
+}
+
+enum ExpenseCategory {
+  RENT
+  SALARY
+  ELECTRICITY
+  EQUIPMENT
+  MAINTENANCE
+  MARKETING
+  SUPPLIES
+  OTHER
+}
+
+enum Gender {
+  MALE
+  FEMALE
+  OTHER
+}
+
+enum PaymentMode {
+  CASH
+  UPI
+  CARD
+  BANK
+}
+
+model Gym {
+  id            String   @id @default(uuid())
+  name          String
+  address       String?
+  phone         String?
+  // Next receipt number to hand out; incremented atomically when a payment is recorded.
+  nextReceiptNo Int      @default(1)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  users            GymUser[]
+  invites          Invite[]
+  members          Member[]
+  trainers         Trainer[]
+  plans            MembershipPlan[]
+  memberships      Membership[]
+  payments         Payment[]
+  trainingTypes    TrainingType[]
+  trainingSessions TrainingSession[]
+  attendance       Attendance[]
+  leads            Lead[]
+  expenses         Expense[]
+  freezes          MembershipFreeze[]
+  weightLogs       WeightLog[]
+}
+
+model GymUser {
+  userId    String
+  gymId     String
+  role      GymRole  @default(STAFF)
+  /// Name and email as they were when the person joined, for the team list.
+  name      String   @default("")
+  email     String   @default("")
+  createdAt DateTime @default(now())
+  gym       Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+
+  @@id([userId, gymId])
+  @@index([gymId])
+}
+
+model Member {
+  id             String       @id @default(uuid())
+  gymId          String
+  userId         String?      @unique // member portal login, added later
+  fullName       String
+  phone          String?
+  email          String?
+  gender         Gender?
+  dateOfBirth    DateTime?    @db.Date
+  status         MemberStatus @default(ACTIVE)
+  joinedOn       DateTime     @db.Date
+  heightCm       Decimal?     @db.Decimal(5, 1)
+  weightKg       Decimal?     @db.Decimal(5, 1)
+  bodyNotes      String?
+  dietPlan       String?
+  photoUrl       String?
+  trainerId      String?
+  // Last time staff followed up (renewal, dues or absence); hides them from today's list.
+  lastFollowUpAt DateTime?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  gym              Gym               @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  trainer          Trainer?          @relation(fields: [gymId, trainerId], references: [gymId, id], onDelete: NoAction)
+  memberships      Membership[]
+  payments         Payment[]
+  trainingSessions TrainingSession[]
+  attendance       Attendance[]
+  leads            Lead[]
+  weightLogs       WeightLog[]
+
+  @@unique([gymId, id])
+  @@index([gymId, fullName])
+  @@index([gymId, status])
+  @@index([gymId, trainerId])
+}
+
+model Trainer {
+  id             String   @id @default(uuid())
+  gymId          String
+  fullName       String
+  phone          String?
+  email          String?
+  specialization String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  gym     Gym      @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  members Member[]
+
+  @@unique([gymId, id])
+  @@index([gymId, fullName])
+}
+
+model MembershipPlan {
+  id           String   @id @default(uuid())
+  gymId        String
+  name         String
+  description  String?
+  durationDays Int
+  pricePaise   Int
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+
+  gym         Gym          @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  memberships Membership[]
+
+  @@unique([gymId, id])
+  @@unique([gymId, name])
+}
+
+// One plan period for a member. Plan name and price are copied at the time of sale.
+model Membership {
+  id            String   @id @default(uuid())
+  gymId         String
+  memberId      String
+  planId        String?
+  planName      String
+  startDate     DateTime @db.Date
+  endDate       DateTime @db.Date
+  pricePaise    Int
+  discountPaise Int      @default(0)
+  notes         String?
+  // Set while the plan is paused; resuming moves endDate out by the days frozen.
+  frozenOn      DateTime? @db.Date
+  freezeReason  String?
+  createdAt     DateTime @default(now())
+
+  gym      Gym             @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member   Member          @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
+  plan     MembershipPlan? @relation(fields: [gymId, planId], references: [gymId, id], onDelete: NoAction)
+  payments Payment[]
+  freezes  MembershipFreeze[]
+
+  @@unique([gymId, id])
+  @@index([gymId, memberId])
+  @@index([gymId, endDate])
+}
+
+// Payments are never deleted, only reversed. A member with payments cannot be deleted.
+model Payment {
+  id             String      @id @default(uuid())
+  gymId          String
+  receiptNo      Int
+  memberId       String
+  membershipId   String?
+  amountPaise    Int
+  mode           PaymentMode
+  note           String?
+  paidAt         DateTime
+  reversedAt     DateTime?
+  reversalReason String?
+  createdById    String
+  createdByName  String
+  createdAt      DateTime    @default(now())
+
+  gym        Gym         @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member     Member      @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: NoAction)
+  membership Membership? @relation(fields: [gymId, membershipId], references: [gymId, id], onDelete: NoAction)
+
+  @@unique([gymId, receiptNo])
+  @@index([gymId, paidAt])
+  @@index([gymId, memberId])
+}
+
+model TrainingType {
+  id       String @id @default(uuid())
+  gymId    String
+  name     String
+  category String @default("General")
+
+  gym      Gym               @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  sessions TrainingSession[]
+
+  @@unique([gymId, id])
+  @@unique([gymId, name])
+}
+
+model TrainingSession {
+  id              String   @id @default(uuid())
+  gymId           String
+  memberId        String
+  trainingTypeId  String?
+  sessionDate     DateTime @db.Date
+  durationMinutes Int?
+  notes           String?
+  /// Who logged it (owner, staff, trainer or the member), shown next to the session.
+  loggedByName    String   @default("")
+  createdAt       DateTime @default(now())
+
+  gym          Gym           @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member       Member        @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
+  trainingType TrainingType? @relation(fields: [gymId, trainingTypeId], references: [gymId, id], onDelete: NoAction)
+
+  @@index([gymId, memberId, sessionDate])
+}
+
+model Attendance {
+  id         String    @id @default(uuid())
+  gymId      String
+  memberId   String
+  checkInAt  DateTime
+  checkOutAt DateTime?
+
+  gym    Gym    @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member Member @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
+
+  @@index([gymId, checkInAt])
+  @@index([gymId, memberId, checkInAt])
+}
+
+/// An owner invited someone (by email) to join the gym as staff or trainer.
+/// Accepting creates their GymUser link and deletes the invite.
+model Invite {
+  id            String   @id @default(uuid())
+  gymId         String
+  email         String
+  role          GymRole
+  invitedById   String
+  invitedByName String
+  createdAt     DateTime @default(now())
+
+  gym Gym @relation(fields: [gymId], references: [id], onDelete: Cascade)
+
+  @@unique([gymId, email])
+  @@index([email])
+}
+
+// Someone who asked about joining. Moves NEW -> CONTACTED -> TRIAL -> JOINED (or LOST).
+// When they join, the member record is linked; deleting that member keeps the lead.
+model Lead {
+  id            String     @id @default(uuid())
+  gymId         String
+  name          String
+  phone         String?
+  source        LeadSource @default(WALK_IN)
+  interest      String?
+  status        LeadStatus @default(NEW)
+  followUpOn    DateTime?  @db.Date
+  memberId      String?
+  createdByName String     @default("")
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  gym    Gym     @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member Member? @relation(fields: [memberId], references: [id], onDelete: SetNull)
+
+  @@unique([gymId, id])
+  @@index([gymId, status])
+  @@index([gymId, followUpOn])
+}
+
+// Money the gym spent. Profit for a month = payments received (not reversed) - expenses.
+model Expense {
+  id             String          @id @default(uuid())
+  gymId          String
+  category       ExpenseCategory
+  amountPaise    Int
+  spentOn        DateTime        @db.Date
+  note           String?
+  recordedByName String          @default("")
+  createdAt      DateTime        @default(now())
+
+  gym Gym @relation(fields: [gymId], references: [id], onDelete: Cascade)
+
+  @@index([gymId, spentOn])
+}
+
+// A finished pause of a membership, kept as history. The open pause lives on Membership.frozenOn.
+model MembershipFreeze {
+  id            String   @id @default(uuid())
+  gymId         String
+  membershipId  String
+  startDate     DateTime @db.Date
+  endDate       DateTime @db.Date
+  days          Int
+  reason        String?
+  createdByName String   @default("")
+  createdAt     DateTime @default(now())
+
+  gym        Gym        @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  membership Membership @relation(fields: [gymId, membershipId], references: [gymId, id], onDelete: Cascade)
+
+  @@index([gymId, membershipId])
+}
+
+// Weight over time. The latest entry is also copied to Member.weightKg (used for BMI).
+model WeightLog {
+  id             String   @id @default(uuid())
+  gymId          String
+  memberId       String
+  measuredOn     DateTime @db.Date
+  weightKg       Decimal  @db.Decimal(5, 1)
+  note           String?
+  recordedByName String   @default("")
+  createdAt      DateTime @default(now())
+
+  gym    Gym    @relation(fields: [gymId], references: [id], onDelete: Cascade)
+  member Member @relation(fields: [gymId, memberId], references: [gymId, id], onDelete: Cascade)
+
+  @@index([gymId, memberId, measuredOn])
+}

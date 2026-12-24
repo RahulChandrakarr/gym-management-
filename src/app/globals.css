@@ -1,0 +1,106 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+body {
+  background: #f8fafc;
+  color: #0f172a;
+}
+
+/*
+ * Dark theme (screen only; printed receipts stay black on white).
+ * Pages are written with Tailwind's standard colours; inside .theme-dark those colours are
+ * re-pointed: light surfaces become dark, dark text becomes light, and the emerald accent
+ * becomes Tallyo orange. Green stays green for good news (active, paid, contacted).
+ */
+@media screen {
+  .theme-dark {
+    color-scheme: dark;
+    background: #121418;
+    color: #eef0f3;
+
+    --color-slate-50: #121418;
+    --color-slate-100: #23262e;
+    --color-slate-200: #2a2e36;
+    --color-slate-300: #3a3f49;
+    --color-slate-400: #7c838f;
+    --color-slate-500: #9aa1ac;
+    --color-slate-600: #b3b9c2;
+    --color-slate-700: #c9ced6;
+    --color-slate-800: #e2e5ea;
+    --color-slate-900: #eef0f3;
+
+    /* Accent */
+    --color-emerald-50: #2a1c14;
+    --color-emerald-100: #3a2416;
+    --color-emerald-200: #5a3119;
+    --color-emerald-400: #ff8a4c;
+    --color-emerald-500: #f26b1d;
+    --color-emerald-600: #f26b1d;
+    --color-emerald-700: #ff7d33;
+    --color-emerald-800: #ffb088;
+    --color-emerald-900: #ffd2b8;
+
+    /* Good news */
+    --color-green-50: #0f2a1c;
+    --color-green-400: #34d399;
+    --color-green-600: #3ecf8e;
+    --color-green-700: #3ecf8e;
+    --color-green-800: #86efac;
+
+    /* Problems and warnings */
+    --color-red-50: #2a1618;
+    --color-red-100: #3a1c1f;
+    --color-red-200: #5a2328;
+    --color-red-600: #f87171;
+    --color-red-700: #fca5a5;
+    --color-amber-50: #2a2312;
+    --color-amber-600: #fbbf24;
+    --color-amber-700: #fcd34d;
+    --color-sky-50: #10222d;
+    --color-sky-200: #1f4256;
+    --color-sky-900: #bae6fd;
+  }
+
+  /* White is still white for text on coloured buttons; only white surfaces turn dark. */
+  .theme-dark .bg-white {
+    background-color: #1b1e24;
+  }
+  .theme-dark .bg-white\/90 {
+    background-color: rgb(27 30 36 / 0.9);
+  }
+  .theme-dark .hover\:bg-white:hover {
+    background-color: #23262e;
+  }
+
+  /* Dark "primary" buttons and selected chips become orange, keeping their white text. */
+  .theme-dark .bg-slate-900,
+  .theme-dark .aria-pressed\:bg-slate-900[aria-pressed="true"] {
+    background-color: #f26b1d;
+  }
+  .theme-dark .aria-pressed\:ring-slate-900[aria-pressed="true"] {
+    --tw-ring-color: #f26b1d;
+  }
+  .theme-dark .hover\:bg-slate-800:hover {
+    background-color: #ff7d33;
+  }
+  .theme-dark .ring-offset-1 {
+    --tw-ring-offset-color: #1b1e24;
+  }
+
+  /*
+   * Text on filled orange is near-black: white on #f26b1d is only 3.05:1 (WCAG AA needs 4.5:1),
+   * #121418 on it is 6.05:1, and 7.2:1 on the lighter hover orange.
+   */
+  .theme-dark .bg-slate-900.text-white,
+  .theme-dark .bg-emerald-600.text-white,
+  .theme-dark .bg-emerald-500.text-white,
+  .theme-dark .bg-\[\#f26b1d\].text-white,
+  .theme-dark .aria-pressed\:text-white[aria-pressed="true"],
+  .theme-dark .aria-\[current\=page\]\:text-white[aria-current="page"] {
+    color: #121418;
+  }
+}
